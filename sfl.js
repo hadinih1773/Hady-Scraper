@@ -1,590 +1,153 @@
-'use strict';
+// ---------------------------------------------------------
+// 🔥 Author   : Dhanz (https://t.me/ktzckmy)
+// 🌸 Date     : 17 Oktober 2026
+// 🍂 Function : Safelink Bypasser Base Module (Native Fetch / CommonJS)
+// 🌟 Channels : 
+//  - https://whatsapp.com/channel/0029VbE3FdeGZNCjob8ShJ3l
+// 
+// 🍁 Notes :
+// Mohon untuk tidak menghapus watermark ini. 
+// Membiarkan credit adalah bentuk apresiasi terkecil untuk developer.
+// Error fix sendiri.
+// ---------------------------------------------------------
 
-/**
- * SFL Bypass (puppeteer)
- * Bypass shortlink sfl.gl / linku.to / khaddavi (safelink) lalu ambil link akhirnya.
- *
- * Penggunaan:
- *   node sfl.js https://sfl.gl/vLoY
- *   node sfl.js https://linku.to/xxxxx
- *
- * Output: JSON metadata ke stdout (log progres ke stderr).
- */
+const crypto = require('node:crypto')
 
-const puppeteer = require('puppeteer');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const TIMEOUT = 30_000
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+const FP_RAW = "webgl:ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)||audio:12.345678901234||canvas:abcdef123||fonts:20/25||system:8CPU,8GB,Win32,0,1,0||env:Asia/Jakarta,1920,1080,24,en-US||network:4g,10,50"
 
-// Domain gate shortener: harus dilewati, belum link final
-const GATE_HOSTS = [
-  'sfl.gl',
-  'linku.to',
-  'safelinku.com',
-  'safelinku.net',
-  'safelinku.id',
-];
+const sleep = ms => new Promise(r => setTimeout(r, ms))
 
-// Domain intermediate milik jaringan safelink (bukan gate, tapi masih rantai)
-const CHAIN_HOSTS = ['khaddavi.net', 'comun.id'];
-
-// File host / link download yang dicari sebagai tujuan akhir
-const FILE_HOSTS = [
-  'mediafire.com', 'mega.nz', 'mega.io', 'drive.google.com', 'docs.google.com/uc',
-  'dropbox.com', 'terabox', 'pixeldrain.com', 'gofile.io', 'anonfiles.com',
-  'krakenfiles.com', 'zippyshare.com', 'uptobox.com', '1fichier.com',
-  'rapidgator.net', 'nitroflare.com', 'filefactory.com', 'tusfiles.com',
-  'dailyuploads.net', 'userscloud.com', 'uploads.to', 'sendspace.com',
-  'solidfiles.com', 'mirrorcreator.com', 'mirrorace.com', 'workupload.com',
-  'katfile.com', 'hexupload.net', 'modsbase.com', 'douploads.net',
-  '4shared.com', 'file-upload.com', 'uploadev.org', 'downloader.la',
-];
-
-const MAX_GATE_HOPS = 4;
-
-// Domain iklan/tracker -> jangan dianggap link final walau kebuka di popup/tab
-const AD_HOSTS = [
-  'googlesyndication.com', 'doubleclick.net', 'googleadservices.com',
-  'googletagmanager.com', 'google-analytics.com', 'analytics.google.com',
-  'adtrafficquality.google', 'adservice.google.com', 'tpc.googlesyndication.com',
-  'propellerads', 'popads', 'popcash', 'adsterra', 'hilltopads',
-  'mgid.com', 'revcontent', 'outbrain.com', 'taboola.com', 'exoclick',
-  'juicyads', 'clickaine', 'zeropark', 'onclckds', 'onclickalgo',
-  'monetag', 'adcash', 'galaksion', 'richads', 'bidvertiser',
-  'cloudflareinsights.com', 'recaptcha.net', 'gstatic.com', 'g.doubleclick.net',
-  'clarity.ms', 'hotjar.com', 'facebook.net', 'connect.facebook.net',
-];
-
-const CONTINUE_PATTERNS = [
-  'get link', 'getlink', 'continue', 'proceed', 'verif', 'klik di sini',
-  'click here', 'lanjut', 'buka link', 'buka situs', 'open link',
-  'open site', 'generate link', 'download now', 'link akhir',
-  'final link', 'menuju', 'confirm', 'skip ad', 'skip this ad',
-];
-
-const LAUNCH_ARGS = [
-  '--no-sandbox',
-  '--disable-setuid-sandbox',
-  '--disable-dev-shm-usage',
-  '--disable-gpu',
-];
-
-const IDLE_TIMEOUT_MS = 30000;  // maks nunggu UI gate yang belum muncul
-const TOTAL_TIMEOUT_MS = 90000; // deadline total
-const STEP_DELAY_MS = 1000;
-
-function hostOf(u) {
-  try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; }
-}
-
-function matchHost(hostname, list) {
-  return list.some((d) => hostname === d || hostname.endsWith('.' + d));
-}
-
-function isGate(u) {
-  return matchHost(hostOf(u), GATE_HOSTS);
-}
-
-function isChainHost(u) {
-  return matchHost(hostOf(u), CHAIN_HOSTS);
-}
-
-function isFileHost(u) {
-  return FILE_HOSTS.some((d) => u.toLowerCase().includes(d));
-}
-
-function isAd(u) {
-  return matchHost(hostOf(u), AD_HOSTS);
-}
-
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-function exists(p) {
-  try { return fs.existsSync(p); } catch { return false; }
-}
-
-function logStep(msg) {
-  if (process.stderr.isTTY || process.env.SFL_DEBUG) {
-    console.error(`[sfl] ${msg}`);
-  }
-}
-
-/**
- * Kandidat executable Chrome/Chromium:
- * 1. chromium dari cache playwright (dependensinya tervalidasi installer)
- * 2. chrome/chromium sistem
- * 3. build chrome dari cache puppeteer
- */
-function* chromeCandidates() {
-  const pwRoot = path.join(os.homedir(), '.cache', 'ms-playwright');
-  if (exists(pwRoot)) {
-    try {
-      const dirs = fs
-        .readdirSync(pwRoot)
-        .filter((d) => /^chromium(-\d+)?$/.test(d))
-        .sort()
-        .reverse();
-      for (const d of dirs) {
-        for (const sub of ['chrome-linux-arm64', 'chrome-linux64', 'chrome-linux']) {
-          const bin = path.join(pwRoot, d, sub, 'chrome');
-          if (exists(bin)) yield bin;
-        }
-      }
-    } catch {}
-  }
-
-  for (const c of [
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium-browser',
-    '/usr/bin/chromium',
-    '/snap/bin/chromium',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ]) {
-    if (exists(c)) yield c;
-  }
-
-  const ppRoot = path.join(os.homedir(), '.cache', 'puppeteer', 'chrome');
-  if (exists(ppRoot)) {
-    try {
-      const builds = fs
-        .readdirSync(ppRoot)
-        .map((d) => path.join(ppRoot, d))
-        .filter((d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } })
-        .sort()
-        .reverse();
-      for (const b of builds) {
-        for (const sub of ['chrome-linux64', 'chrome-linux-arm64', 'chrome-linux']) {
-          const bin = path.join(b, sub, 'chrome');
-          if (exists(bin)) yield bin;
-        }
-      }
-    } catch {}
-  }
-}
-
-/**
- * Launch puppeteer dengan fallback: build default puppeteer dulu,
- * lalu semua kandidat executable. Tiap kandidat diuji bisa buka halaman.
- */
-async function launchBrowser() {
-  const errors = [];
-  const attempts = [undefined, ...chromeCandidates()];
-
-  for (const executablePath of attempts) {
-    let browser = null;
-    try {
-      browser = await puppeteer.launch({ headless: true, executablePath, args: LAUNCH_ARGS });
-      const p = await browser.newPage();
-      await p.evaluate(() => 1 + 1); // sanity check renderer
-      await p.close().catch(() => {});
-      logStep(`browser: ${executablePath || 'puppeteer-default'}`);
-      return browser;
-    } catch (e) {
-      errors.push(`${executablePath || 'puppeteer-default'}: ${String(e.message).split('\n')[0]}`);
-      if (browser) await browser.close().catch(() => {});
+class CookieJar {
+  constructor() { this.jar = new Map() }
+  ingest(headers) {
+    const cookies = typeof headers.getSetCookie === 'function' ? headers.getSetCookie() : [headers.get('set-cookie')].filter(Boolean)
+    for (const s of cookies) {
+      const [pair] = s.split(';'); const i = pair.indexOf('=')
+      if (i > 0) this.jar.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim())
     }
   }
-
-  throw new Error(
-    'Tidak ada Chrome/Chromium yang bisa dipakai. Coba: npx puppeteer browsers install chrome\n' +
-      errors.join('\n')
-  );
+  header() { return [...this.jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ') }
+  get(k) { return this.jar.get(k) }
 }
 
-async function extractMetadata(page) {
-  const meta = await page
-    .evaluate(() => {
-      const pick = (selectors) => {
-        for (const sel of selectors) {
-          const el = document.querySelector(sel);
-          const val = el && (el.getAttribute('content') || el.getAttribute('href') || el.textContent);
-          if (val && val.trim()) return val.trim();
-        }
-        return '';
-      };
-      return {
-        title:
-          pick(['meta[property="og:title"]', 'meta[name="twitter:title"]']) ||
-          document.title ||
-          '',
-        description:
-          pick([
-            'meta[property="og:description"]',
-            'meta[name="description"]',
-            'meta[name="twitter:description"]',
-          ]),
-        image: pick(['meta[property="og:image"]', 'meta[name="twitter:image"]', 'link[rel="image_src"]']),
-        site_name: pick(['meta[property="og:site_name"]']),
-        og_url: pick(['meta[property="og:url"]', 'link[rel="canonical"]']),
-      };
-    })
-    .catch(() => ({}));
-
-  if (!meta.title) {
-    meta.title = await page.title().catch(() => '');
+async function go(url, opts = {}, jar, signal) {
+  let cur = url, method = opts.method || 'GET', body = opts.body
+  const headers = { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9', ...opts.headers }
+  for (let i = 0; i < 10; i++) {
+    if (jar) { const c = jar.header(); if (c) headers['Cookie'] = c }
+    const res = await fetch(cur, { method, headers, body, redirect: 'manual', signal })
+    if (jar) jar.ingest(res.headers)
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location')
+      if (!loc) return res
+      cur = new URL(loc, cur).href; method = 'GET'; body = undefined
+      delete headers['Content-Type']; delete headers['Content-Length']; headers['Referer'] = cur
+      continue
+    }
+    Object.defineProperty(res, 'url', { value: cur }); return res
   }
-  return meta;
+}
+
+function makeToken(xsrf) {
+  const fp = crypto.createHash('sha256').update(FP_RAW).digest('hex')
+  const suffix = '#' + Buffer.from(fp).toString('base64')
+  return decodeURIComponent(xsrf).slice(0, 128 - suffix.length) + suffix
+}
+
+async function bypass(url, html, jar, signal) {
+  const form = html.match(/<form[^>]+action=["']([^"']+)["']/i)?.[1]
+  const rayId = html.match(/name=["']ray_id["']\s+value=["']([^"']+)["']/i)?.[1]
+  const alias = html.match(/name=["']alias["']\s+value=["']([^"']+)["']/i)?.[1]
+  if (!form || !rayId || !alias) return null
+  const origin = new URL(form, url).origin
+  const redirectUrl = `${origin}/redirect.php?ray_id=${encodeURIComponent(rayId)}&alias=${encodeURIComponent(alias)}`
+  const r2 = await go(redirectUrl, { headers: { Referer: url } }, jar, signal)
+  const pageUrl = r2.url
+  const xsrf1 = jar.get('XSRF-TOKEN')
+  if (!xsrf1) throw new Error('Missing XSRF-TOKEN')
+  const apiHeaders = { 'Origin': origin, 'Referer': pageUrl, 'Content-Type': 'application/json', 'Accept': 'application/json, */*', 'X-Requested-With': 'XMLHttpRequest' }
+  const resS1 = await go(`${origin}/api/session`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ _token: makeToken(xsrf1) }) }, jar, signal)
+  let s1 = {}; try { s1 = JSON.parse(await resS1.text()) } catch (_) {}
+  let ref = pageUrl
+  if ((s1.step || 1) === 1) {
+    await sleep(300)
+    const resVd = await go(`${origin}/api/verify`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ _a: 0, captcha: null, passcode: null }) }, jar, signal)
+    let vd = {}; try { vd = JSON.parse(await resVd.text()) } catch (_) {}
+    let target = vd.target || '/redirect.php'; if (target.startsWith('/')) target = origin + target
+    const r3 = await go(target, { headers: { Referer: pageUrl } }, jar, signal)
+    ref = r3.url; apiHeaders['Referer'] = ref
+    await go(`${origin}/api/session`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ _token: makeToken(jar.get('XSRF-TOKEN') || xsrf1) }) }, jar, signal)
+  }
+  await sleep(500)
+  const key = 500; apiHeaders['Referer'] = ref
+  const resGd = await go(`${origin}/api/go`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ key, size: `${(1920+key)*2}.${(1080+key)*2}` }) }, jar, signal)
+  let gd = {}; try { gd = JSON.parse(await resGd.text()) } catch (_) {}
+  let readyUrl = gd.url; if (!readyUrl) throw new Error('No URL from /api/go')
+  if (!/^https?:\/\//i.test(readyUrl)) readyUrl = new URL(readyUrl, origin).href
+  const rH = await go(readyUrl, { headers: { Referer: ref } }, jar, signal)
+  const dest = (await rH.text()).match(/window\.location\.href\s*=\s*["']([^"']+)["']/i)?.[1]
+  return dest ? dest.replace(/\\\//g, '/').replace(/\\u0026/g, '&') : readyUrl
 }
 
 /**
- * Deteksi elemen countdown/timer di halaman gate.
+ * Memproses resolusi link untuk membypass halaman safelink.
+ * @param {string} targetData - URL safelink yang akan dipecahkan.
  */
-async function detectCountdown(page) {
-  return page
-    .evaluate(() => {
-      // selector umum countdown safelink
-      const sel = '[class*="countdown"],[id*="countdown"],[class*="timer"],[id*="timer"],[class*="clock"],[data-time],[data-timer]';
-      if (document.querySelector(sel)) return true;
+async function requestApi(targetData) {
+  if (!targetData || typeof targetData !== 'string' || !targetData.trim()) {
+    throw new Error('Data target URL tidak boleh kosong!')
+  }
 
-      // teks pendek berisi hitungan detik / kata tunggu
-      const rx = /\b\d{1,3}\s*(detik|sec|seconds?|s)\b|(please\s*wait|mohon\s*tunggu|tunggu|waiting)/i;
-      const els = document.querySelectorAll('span,div,p,h1,h2,h3,h4,button,a,label');
-      for (const el of els) {
-        if (el.childElementCount > 2) continue;
-        const t = (el.textContent || '').trim().toLowerCase();
-        if (t.length > 0 && t.length < 80 && rx.test(t)) return true;
-      }
-      return false;
-    })
-    .catch(() => false);
-}
-
-/**
- * Cari & klik kandidat tombol "lanjut / get link" di halaman.
- * Return descriptor kandidat yang diklik, atau null.
- */
-async function clickContinue(page, clickedSigs) {
-  const clicked = await page
-    .evaluate((patterns) => {
-      const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-
-      const scored = [];
-      const els = document.querySelectorAll(
-        'a[href], button, [role="button"], input[type="submit"], input[type="button"], .btn, a.btn'
-      );
-
-      for (const el of els) {
-        if (el.offsetParent === null && getComputedStyle(el).visibility === 'hidden') continue;
-
-        const text = norm(el.innerText || el.value || el.getAttribute('aria-label') || '');
-        const href = el.tagName === 'A' ? el.href || '' : '';
-        let score = 0;
-
-        // anchor dalam halaman & link js bukan link lanjut
-        if (!href || href.startsWith('#') || href.startsWith('javascript:')) {
-          if (el.tagName === 'A' && !el.onclick) continue;
-        }
-        // buang link aksesibilitas "skip to content" dll
-        if (/^skip to\b/.test(text)) continue;
-
-        for (const p of patterns) {
-          if (text.includes(p)) {
-            score += 10;
-            break;
-          }
-        }
-        if (/^(get\s*link|continue|verif|lanjut|klik di sini|buka link)/.test(text)) score += 15;
-        if (el.className && /btn|button/.test(String(el.className))) score += 3;
-        if (el.id && /btn|continue|verif|download/.test(el.id)) score += 5;
-        if (href && !href.startsWith('#') && !href.startsWith('javascript:')) score += 6;
-
-        if (score >= 10) scored.push({ score, el, text, href });
-      }
-
-      if (!scored.length) return null;
-      scored.sort((a, b) => b.score - a.score);
-      const best = scored[0];
-
-      const sig = (best.href || '') + '|' + best.text;
-      if (best.el.dataset.__sflClicked === '1') return { sig, already: true };
-
-      best.el.dataset.__sflClicked = '1';
-      best.el.click();
-      return { sig, text: best.text, href: best.href, tag: best.el.tagName };
-    }, CONTINUE_PATTERNS)
-    .catch(() => null);
-
-  if (!clicked || clicked.already) return null;
-  if (clickedSigs.has(clicked.sig)) return null;
-  clickedSigs.add(clicked.sig);
-  logStep(`klik: "${clicked.text}" ${clicked.href || ''}`);
-  return clicked;
-}
-
-/**
- * Cari link download (mediafire/mega/gdrive dll) di halaman.
- */
-async function findFileHostLink(page) {
-  return page
-    .evaluate((hosts) => {
-      const anchors = [...document.querySelectorAll('a[href]')];
-      for (const a of anchors) {
-        const h = a.href || '';
-        if (!h || h.startsWith('#') || h.startsWith('javascript:')) continue;
-        const low = h.toLowerCase();
-        if (hosts.some((d) => low.includes(d))) return h;
-      }
-      return null;
-    }, FILE_HOSTS)
-    .catch(() => null);
-}
-
-/**
- * Cari link gate shortener berikutnya di halaman rantai.
- * Link domain gate dengan path kosong (homepage) diabaikan -> hindari loop footer.
- */
-async function findNextGateLink(page) {
-  return page
-    .evaluate((hosts) => {
-      const badText = /^(powered|credit|website|hosted|visit|created)/i;
-      const anchors = [...document.querySelectorAll('a[href]')];
-      for (const a of anchors) {
-        const h = a.href || '';
-        if (!h || h.startsWith('#') || h.startsWith('javascript:')) continue;
-        try {
-          const u = new URL(h);
-          const host = u.hostname.replace(/^www\./, '');
-          const isGate = hosts.some((d) => host === d || host.endsWith('.' + d));
-          // wajib ada path (bukan homepage) & teks bukan footer credit
-          if (!isGate || u.pathname === '/' || u.pathname === '') continue;
-          const text = (a.innerText || '').trim();
-          if (text && badText.test(text)) continue;
-          return h;
-        } catch {}
-      }
-      return null;
-    }, GATE_HOSTS)
-    .catch(() => null);
-}
-
-async function bypass(url) {
-  const startedAt = Date.now();
-  let browser;
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT)
 
   try {
-    browser = await launchBrowser();
+    const t0 = Date.now()
+    let cur = /^https?:\/\//i.test(targetData.trim()) ? targetData.trim() : 'https://' + targetData.trim()
+    const visited = new Set(); const hops = []
 
-    const page = await browser.newPage();
-    await page.setUserAgent(
-      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36'
-    );
-    await page.setViewport({ width: 412, height: 915, isMobile: true, hasTouch: true });
+    for (let i = 0; i < 15; i++) {
+      if (visited.has(cur)) break
+      visited.add(cur); hops.push(cur)
 
-    let activePage = page;
-    const popupCandidates = []; // popup non-gate & non-iklan
-    const visited = [url];
+      const jar = new CookieJar()
+      const res = await go(cur, { redirect: 'manual' }, jar, controller.signal)
 
-    // Popup / tab baru: catat kandidat link final (popup iklan diabaikan)
-    browser.on('targetcreated', (target) => {
-      try {
-        if (target.type() !== 'page') return;
-        const tUrl = target.url();
-        if (!tUrl || tUrl === 'about:blank') return;
-        if (isGate(tUrl) || isAd(tUrl)) return;
-        target
-          .page()
-          .then((p) => {
-            if (!p) return;
-            popupCandidates.push(p);
-            // Jika main page masih di gate, anggap popup ini hasil klik get-link
-            if (isGate(activePage.url()) || activePage.url() === 'about:blank') activePage = p;
-          })
-          .catch(() => {});
-      } catch {}
-    });
-
-    logStep(`buka: ${url}`);
-
-    // Kunci: form sfl.gl auto-submit ~10ms setelah DOMContentLoaded.
-    // Pasang waiter SEBELUM goto supaya navigasi auto-submit tidak terlewat.
-    const autoSubmitNav = page
-      .waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 })
-      .catch(() => {});
-
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await autoSubmitNav;
-
-    logStep(`mendarat: ${activePage.url()}`);
-
-    const visitedSet = new Set([url]);
-    const addVisited = (u) => {
-      if (u && !visitedSet.has(u)) {
-        visitedSet.add(u);
-        visited.push(u);
-      }
-    };
-
-    const clickedSigs = new Set();
-    let idleMs = 0;
-    let foundDownload = null;
-    let gateHops = 0;
-
-    while (Date.now() - startedAt < TOTAL_TIMEOUT_MS) {
-      const currentUrl = activePage.url();
-      addVisited(currentUrl);
-
-      // Popup blank/error -> pindah ke kandidat popup
-      if ((currentUrl === 'about:blank' || !currentUrl) && popupCandidates.length) {
-        activePage = popupCandidates[popupCandidates.length - 1];
-        continue;
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location'); if (loc) { cur = new URL(loc, cur).href; continue }
       }
 
-      const gate = isGate(currentUrl);
-
-      // Bukan domain gate & bukan domain rantai -> ini tujuan
-      if (!gate && !isChainHost(currentUrl)) break;
-
-      // Halaman gate/rantai: cari tombol lanjut / get link
-      let clickInfo = null;
-      try {
-        clickInfo = await clickContinue(activePage, clickedSigs);
-      } catch {}
-
-      if (clickInfo) {
-        idleMs = 0;
-        await Promise.race([
-          activePage.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 10000 }),
-          sleep(4000),
-        ]).catch(() => {});
-        await sleep(STEP_DELAY_MS);
-        logStep(`posisi: ${activePage.url()}`);
-        continue;
+      const html = await res.text()
+      if (html.includes('name="ray_id"') || html.includes("name='ray_id'") || html.includes('redirect.php')) {
+        try { const dest = await bypass(cur, html, jar, controller.signal); if (dest && dest !== cur) { cur = dest; continue } } catch (_) {}
       }
 
-      // Tidak ada tombol: cek countdown
-      const hasCountdown = await detectCountdown(activePage);
-      if (hasCountdown) {
-        logStep('countdown berjalan, menunggu...');
-        await sleep(2000);
-        continue;
-      }
-
-      if (gate) {
-        // Halaman gate tapi UI belum muncul -> tunggu sebentar
-        idleMs += 3000;
-        if (idleMs > IDLE_TIMEOUT_MS) break;
-        await sleep(3000);
-        continue;
-      }
-
-      // Halaman rantai (mis. artikel khaddavi):
-      // 1) cari link download (mediafire/mega/gdrive dll)
-      const fileLink = await findFileHostLink(activePage);
-      if (fileLink) {
-        logStep(`link download ditemukan: ${fileLink}`);
-        foundDownload = fileLink;
-        break;
-      }
-
-      // 2) ikuti gate shortener berikutnya di dalam artikel
-      const nextGate = await findNextGateLink(activePage);
-      if (nextGate && gateHops < MAX_GATE_HOPS) {
-        gateHops++;
-        logStep(`lanjut ke gate berikutnya (${gateHops}/${MAX_GATE_HOPS}): ${nextGate}`);
-        await activePage
-          .goto(nextGate, { waitUntil: 'domcontentloaded', timeout: 60000 })
-          .catch(() => {});
-        await sleep(STEP_DELAY_MS);
-        continue;
-      }
-
-      // 3) tidak ada apa-apa -> halaman ini final
-      break;
+      const meta = html.match(/<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"']+)["']/i)
+      if (meta) { cur = new URL(meta[1].trim(), cur).href; continue }
+      break
     }
-
-    // Fallback: main page masih di gate tapi ada popup kandidat
-    if ((isGate(activePage.url()) || activePage.url() === 'about:blank') && popupCandidates.length) {
-      const newest = popupCandidates[popupCandidates.length - 1];
-      if (!newest.isClosed() && !isGate(newest.url()) && !isAd(newest.url())) {
-        activePage = newest;
-      }
-    }
-
-    const finalUrl = activePage.url();
-
-    // Di halaman gate terakhir, kadang link final cuma berupa <a> di DOM
-    let domFinalLink = null;
-    if (isGate(finalUrl) || isChainHost(finalUrl)) {
-      domFinalLink = await activePage
-        .evaluate(() => {
-          const norm = (s) => (s || '').toLowerCase();
-          const anchors = [...document.querySelectorAll('a[href]')];
-          for (const a of anchors) {
-            const t = norm(a.innerText);
-            const h = a.href || '';
-            if (!h || h.startsWith('#') || h.startsWith('javascript:')) continue;
-            if (/get link|continue|lanjut|download|verif/.test(t)) return h;
-          }
-          return null;
-        })
-        .catch(() => null);
-    }
-
-    const metadata = await extractMetadata(activePage).catch(() => ({}));
-
-    let resolvedFinal = !isGate(finalUrl) ? finalUrl : domFinalLink || finalUrl;
-    if (foundDownload) resolvedFinal = foundDownload;
-
-    const fileHost = isFileHost(resolvedFinal)
-      ? FILE_HOSTS.find((d) => resolvedFinal.toLowerCase().includes(d))
-      : null;
-
-    await browser.close().catch(() => {});
-
-    return {
-      success: true,
-      original_url: url,
-      final_url: resolvedFinal,
-      is_download: Boolean(fileHost),
-      file_host: fileHost,
-      bypassed: !isGate(resolvedFinal) && hostOf(resolvedFinal) !== hostOf(url),
-      metadata,
-      redirect_chain: visited,
-      steps: visited.length,
-      duration_ms: Date.now() - startedAt,
-      timestamp: new Date().toISOString(),
-    };
-  } catch (error) {
-    if (browser) await browser.close().catch(() => {});
-    return {
-      success: false,
-      original_url: url,
-      error: error.message,
-      duration_ms: Date.now() - startedAt,
-      timestamp: new Date().toISOString(),
-    };
+    const elapsed = parseFloat(((Date.now() - t0) / 1000).toFixed(2))
+    return { status: 200, destination: cur, hops, elapsed_sec: elapsed }
+  } finally {
+    clearTimeout(timer)
   }
 }
 
-const inputUrl = process.argv[2];
-
 module.exports = {
-  bypass,
-  findFileHostLink,
-  findNextGateLink,
-  isFileHost,
-  isGate,
-  isChainHost,
-  FILE_HOSTS,
-  GATE_HOSTS,
-  CHAIN_HOSTS,
-};
+  requestApi,
+  default: { requestApi }
+}
 
+// CLI mode: node sfl.js <url>
 if (require.main === module) {
-  if (!inputUrl) {
-    console.log(JSON.stringify({ success: false, error: 'Usage: node sfl.js <url>' }, null, 2));
-    process.exit(1);
+  const url = process.argv[2]
+  if (!url || !url.trim()) {
+    process.stderr.write('Pemakaian: node sfl.js <url>\n')
+    process.exit(1)
   }
-
-  bypass(inputUrl)
-    .then((result) => console.log(JSON.stringify(result, null, 2)))
-    .catch((err) => {
-      console.log(
-        JSON.stringify({ success: false, original_url: inputUrl, error: err.message }, null, 2)
-      );
-      process.exit(1);
-    });
+  requestApi(url.trim())
+    .then(r => process.stdout.write(JSON.stringify(r, null, 2) + '\n'))
+    .catch(e => { process.stderr.write('ERROR: ' + e.message + '\n'); process.exit(1) })
 }
