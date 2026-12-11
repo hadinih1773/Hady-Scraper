@@ -4,12 +4,6 @@
  * Base URL : https://www.omdown.site
  */
 
-/**
- * Omo Downloader - JSON API with uguu.se upload
- * Creator: Hady
- * Base: https://www.omdown.site
- */
-
 const axios = require('axios');
 const https = require('https');
 const crypto = require('crypto');
