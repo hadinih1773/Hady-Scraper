@@ -4,14 +4,6 @@
  * Base URL : https://imagefree.net
  */
 
-/**
- * ImageFree AI Image Generator
- * Creator: IzzXd
- * Base: https://imagefree.net
- * Saluran: https://whatsapp.com/channel/0029VbCv97v9Bb5tC5cZFl0K
- * Note: Sup all prompt jir😂
- */
-
 const BASE_URL = 'https://imagefree.net';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
