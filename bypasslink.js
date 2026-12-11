@@ -4,7 +4,6 @@
  * Base URL : https://bypass-link.com
  */
 
-/* © 2026 Zennq7. All rights reserved. */
 const axios = require("axios");
 
 const BASE = "https://bypass-link.com";
