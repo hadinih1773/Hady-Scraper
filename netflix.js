@@ -4,10 +4,6 @@
  * Base URL : https://riiproject-gacha-netflix-premium.vercel.app
  */
 
-/**
-Netflix Token Scrape
-Credit : Sakaxabell
-*/
 const https = require('https')
 const { URL } = require('url')
 
