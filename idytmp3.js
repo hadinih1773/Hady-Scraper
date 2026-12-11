@@ -172,9 +172,10 @@ let tokenCache = null;
  * Cloudflare Turnstile token that a browser would send.
  * @param {{ challenge: string, session: string }} guard
  * @param {string} lang
+ * @param {boolean} fresh skip the cached token
  */
-async function getToken(guard, lang) {
-  if (tokenCache && tokenCache.expiresAt > Date.now() + 10000) return tokenCache.token;
+async function getToken(guard, lang, fresh = false) {
+  if (!fresh && tokenCache && tokenCache.expiresAt > Date.now() + 10000) return tokenCache.token;
 
   const res = await fetch(`${SITE}${guard.challenge}`, {
     headers: { 'user-agent': UA, accept: 'application/json', referer: PAGE, 'accept-language': 'id,en;q=0.9' },
@@ -265,9 +266,8 @@ async function createJob(opts) {
     format: opts.format,
     quality: Number(opts.quality),
     lang: opts.lang,
+    captchaToken: opts.token || '',
   };
-  if (opts.token) body.captchaToken = opts.token;
-  else body.captchaToken = '';
 
   const res = await fetch(`${SITE}/_/api/convert`, {
     method: 'POST',
@@ -349,40 +349,77 @@ async function waitJob(jobId, api, jar, timeout = 180) {
 }
 
 /**
- * Full flow: convert the video and return the direct download link.
- * @param {string} input
- * @param {{ format?: 'mp3'|'mp4', quality?: number, token?: string, lang?: string }} [opts]
+ * Convert one format and return its direct link.
+ * @param {string} videoId
+ * @param {any} cfg
+ * @param {'mp3'|'mp4'} format
+ * @param {number} quality
+ * @param {string} lang
+ * @param {string} [token] user token, if any
+ * @param {any} jar
  */
-async function scrape(input, opts = {}) {
-  const videoId = parseInput(input);
-  const cfg = await getConfig();
-  const format = opts.format === 'mp4' ? 'mp4' : 'mp3';
-  const quality = Number(opts.quality) || cfg.quality[format] || QUALITY[format];
-  const lang = opts.lang || cfg.lang || 'id';
-  const token = opts.token || process.env.YTMP3_TOKEN || (await getToken(cfg.guard, lang));
+async function convertOne(videoId, cfg, format, quality, lang, token, jar) {
+  const captcha = token || (await getToken(cfg.guard, lang, true));
 
-  const jar = makeJar();
   const job = await createJob({
     url: `https://www.youtube.com/watch?v=${videoId}`,
     format,
     quality,
     lang,
-    token,
+    token: captcha,
     jar,
   });
 
   const done = await waitJob(job.jobId, cfg.api, jar);
 
   return {
-    id: videoId,
+    label: format === 'mp3' ? `${quality}kbps` : `${quality}p`,
+    url: done.downloadUrl,
+    jobId: job.jobId,
     title: done.title || job.title || null,
     thumbnail: done.thumbnail || job.thumbnail || null,
     duration: done.duration ?? job.duration ?? null,
-    format,
-    quality: format === 'mp3' ? `${quality}kbps` : `${quality}p`,
-    jobId: job.jobId,
-    url: done.downloadUrl,
   };
+}
+
+/**
+ * Full flow: convert the video and return direct links.
+ * Default gives mp3 and mp4 together.
+ * @param {string} input
+ * @param {{ format?: 'mp3'|'mp4', quality?: number, token?: string, lang?: string }} [opts]
+ */
+async function scrape(input, opts = {}) {
+  const videoId = parseInput(input);
+  const cfg = await getConfig();
+  const lang = opts.lang || cfg.lang || 'id';
+  const only = opts.format === 'mp3' || opts.format === 'mp4' ? opts.format : null;
+  const formats = only ? [only] : ['mp3', 'mp4'];
+
+  const jar = makeJar();
+  const result = { id: videoId, title: null, thumbnail: null, duration: null };
+  const errors = {};
+  let firstError = null;
+
+  for (const format of formats) {
+    const quality = (format === 'mp4' && Number(opts.quality)) || cfg.quality[format] || QUALITY[format];
+
+    try {
+      const item = await convertOne(videoId, cfg, format, quality, lang, opts.token || process.env.YTMP3_TOKEN, jar);
+
+      result[format] = { quality: item.label, url: item.url, jobId: item.jobId };
+      result.title = result.title || item.title;
+      result.thumbnail = result.thumbnail || item.thumbnail;
+      if (result.duration === null) result.duration = item.duration;
+    } catch (err) {
+      errors[format] = err.message;
+      firstError = firstError || err;
+    }
+  }
+
+  if (!result.mp3 && !result.mp4) throw firstError || new Error('Konversi gagal');
+  if (Object.keys(errors).length) result.errors = errors;
+
+  return result;
 }
 
 module.exports = { scrape, parseInput, decodeConfig, getConfig, getToken, createJob, waitJob };
@@ -397,7 +434,7 @@ if (require.main === module) {
   const tokenFlag = flags.find((f) => f.startsWith('--token='))?.split('=')[1];
 
   const opts = {
-    format: formatFlag === 'mp4' ? 'mp4' : 'mp3',
+    format: formatFlag === 'mp3' || formatFlag === 'mp4' ? formatFlag : undefined,
     quality: qualityFlag ? Number(qualityFlag) : undefined,
     token: tokenFlag || undefined,
   };
@@ -406,7 +443,7 @@ if (require.main === module) {
     console.log(JSON.stringify({
       status: false,
       creator: 'Hady',
-      message: 'Cara pakai: node idytmp3.js <link youtube | id> [--format=mp3|mp4] [--quality=192] [--token=...]',
+      message: 'Cara pakai: node idytmp3.js <link youtube | id> [--quality=720]',
     }, null, 2));
     process.exit(1);
   }
