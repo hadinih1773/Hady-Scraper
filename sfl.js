@@ -4,19 +4,6 @@
  * Base URL : https://sfl.gl
  */
 
-// ---------------------------------------------------------
-// 🔥 Author   : Dhanz (https://t.me/ktzckmy)
-// 🌸 Date     : 17 Oktober 2026
-// 🍂 Function : Safelink Bypasser Base Module (Native Fetch / CommonJS)
-// 🌟 Channels : 
-//  - https://whatsapp.com/channel/0029VbE3FdeGZNCjob8ShJ3l
-// 
-// 🍁 Notes :
-// Mohon untuk tidak menghapus watermark ini. 
-// Membiarkan credit adalah bentuk apresiasi terkecil untuk developer.
-// Error fix sendiri.
-// ---------------------------------------------------------
-
 const crypto = require('node:crypto')
 
 const TIMEOUT = 30_000
