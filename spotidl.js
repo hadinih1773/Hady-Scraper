@@ -4,15 +4,7 @@
  * Base URL : https://musicfab.io
  */
 
-/**
- * Spotify downloader 
- * Creator: IzzXd
- * Base: https://musicfab.io
- * Saluran: https://whatsapp.com/channel/0029VbCv97v9Bb5tC5cZFl0K
- * Note: req scrape bawa url
- */
- 
- const https = require('https');
+const https = require('https');
 const crypto = require('crypto');
 
 const HOST = 'musicfab.io';
