@@ -4,13 +4,6 @@
  * Base URL : https://copywebsitetarget.netlify.app
  */
 
-/**
- * CopyWebsiteTarget Scraper
- * Creator: IzzXd
- * Base: https://copywebsitetarget.netlify.app
- * Saluran: https://whatsapp.com/channel/0029VbCv97v9Bb5tC5cZFl0K
- */
-
 const fs = require('fs');
 const path = require('path');
 const JSZip = require('jszip');
