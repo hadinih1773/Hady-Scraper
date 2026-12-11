@@ -1,3 +1,9 @@
+/*
+ * game.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://raw.githubusercontent.com/hadinih1773/game/main/games
+ */
+
 const axios = require("axios");
 
 const BASE_URL = "https://raw.githubusercontent.com/hadinih1773/game/main/games";

@@ -1,4 +1,7 @@
 node_modules/
+package.json
 package-lock.json
+tmp/
 *.log
-.DS_Storepackage.json
+.DS_Store
+ATURAN.md

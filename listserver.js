@@ -1,3 +1,9 @@
+/*
+ * listserver.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://sa-mp.co.id
+ */
+
 const axios = require("axios");
 const https = require("https");
 

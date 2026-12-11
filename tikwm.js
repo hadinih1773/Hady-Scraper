@@ -1,3 +1,9 @@
+/*
+ * tikwm.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://www.tikwm.com
+ */
+
 /**
  * tikwm.js  @~T Scraper TikTok via tikwm.com
  *

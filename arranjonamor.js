@@ -1,3 +1,9 @@
+/*
+ * arranjonamor.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://arranjonamor.org
+ */
+
 const axios = require('axios');
 const cheerio = require('cheerio');
 

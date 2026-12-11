@@ -1,3 +1,9 @@
+/*
+ * bypasslink.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://bypass-link.com
+ */
+
 /* © 2026 Zennq7. All rights reserved. */
 const axios = require("axios");
 
@@ -12,7 +18,7 @@ const SUPPORTED_DOMAINS = [
   "work.ink", "workink.co",
   "lockr.link", "lockr.to",
   "rekonise.com", "rekonise.net",
-  "sub2unlock.com", "sub2unlock.net",
+  "sub2unlock.com", "sub2unlock.net", "sub4unlock.co",
   "mboost.me", "boost.ink",
   "letsboost.net", "letsboost.org",
   "adshrink.it", "adfoc.us", "adf.ly",

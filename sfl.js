@@ -1,3 +1,9 @@
+/*
+ * sfl.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://sfl.gl
+ */
+
 // ---------------------------------------------------------
 // 🔥 Author   : Dhanz (https://t.me/ktzckmy)
 // 🌸 Date     : 17 Oktober 2026

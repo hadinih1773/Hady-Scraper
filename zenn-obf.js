@@ -1,3 +1,9 @@
+/*
+ * zenn-obf.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://endpoint-zenn.vercel.app
+ */
+
 const axios = require("axios");
 const fs = require("fs");
 const path = require("path");

@@ -1,3 +1,9 @@
+/*
+ * aioaka.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://aio-dl.akaa.dev
+ */
+
 /**
  * aka.js  @~T Scraper AIO Downloader (aio-dl.akaa.dev / akaDL)
  *

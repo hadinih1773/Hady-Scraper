@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*
+ * chinfo.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://whatsapp.com
+ */
+
 /**
  * chinfo.js — WhatsApp Channel Info Scraper
  *

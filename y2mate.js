@@ -1,3 +1,9 @@
+/*
+ * y2mate.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://cnv.cx/v2
+ */
+
 const https = require('https');
 const dns = require('dns');
 const querystring = require('querystring');

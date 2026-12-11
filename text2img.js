@@ -1,3 +1,9 @@
+/*
+ * text2img.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://imagefree.net
+ */
+
 /**
  * ImageFree AI Image Generator
  * Creator: IzzXd

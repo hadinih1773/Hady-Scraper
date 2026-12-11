@@ -1,3 +1,9 @@
+/*
+ * spotisaver.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://spotisaver.net
+ */
+
 /**
  * spoti down
  * Creator: IzzXd

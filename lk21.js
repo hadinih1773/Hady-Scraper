@@ -1,3 +1,9 @@
+/*
+ * lk21.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://html.duckduckgo.com
+ */
+
 const axios = require('axios');
 const cheerio = require('cheerio');
 

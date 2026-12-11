@@ -1,3 +1,8 @@
+/*
+ * ff.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://adenpedia.my.id
+ */
 
 const servers = {
     "ID": "Indonesia", "IND": "India", "BD": "Bangladesh", "PK": "Pakistan",

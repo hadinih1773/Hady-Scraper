@@ -1,3 +1,9 @@
+/*
+ * ssweb.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://image.thum.io
+ */
+
 // ssweb.js
 // npm install axios uuid
 

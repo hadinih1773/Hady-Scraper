@@ -1,3 +1,9 @@
+/*
+ * overchat.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://overchat.ai
+ */
+
 const crypto = require("node:crypto");
 
 const API = "https://api.overchat.ai/v1/chat/completions";

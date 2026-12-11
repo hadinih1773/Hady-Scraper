@@ -1,3 +1,9 @@
+/*
+ * jobs.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://id.jobstreet.com
+ */
+
 const axios = require('axios');
 const cheerio = require('cheerio');
 

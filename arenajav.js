@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*
+ * arenajav.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://arenajav.com
+ */
+
 /**
  * arenajav.js
  * Search judul atau aktris di arenajav.com, output JSON langsung.

@@ -1,3 +1,9 @@
+/*
+ * omo.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://www.omdown.site
+ */
+
 /**
  * Omo Downloader - JSON API with uguu.se upload
  * Creator: Hady

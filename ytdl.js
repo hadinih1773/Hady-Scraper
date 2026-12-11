@@ -1,3 +1,9 @@
+/*
+ * ytdl.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://www.youtube.com
+ */
+
 /**
  * YouTube Search + Downloader with uguu.se upload
  * Creator: Hady

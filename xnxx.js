@@ -1,3 +1,9 @@
+/*
+ * xnxx.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://www.xnxx.com
+ */
+
 /**
  * XNXX Search Scraper
  * Creator: Hady

@@ -1,3 +1,9 @@
+/*
+ * spotmate.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://spotsaver.net
+ */
+
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');

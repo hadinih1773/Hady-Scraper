@@ -1,3 +1,9 @@
+/*
+ * spotidl.js Scrape By Hady.
+ * About Hady : https://hadinih.vercel.app.
+ * Base URL : https://musicfab.io
+ */
+
 /**
  * Spotify downloader 
  * Creator: IzzXd
