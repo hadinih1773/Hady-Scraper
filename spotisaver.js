@@ -3,16 +3,8 @@
  * About Hady : https://hadinih.vercel.app.
  * Base URL : https://spotisaver.net
  */
-
-/**
- * spoti down
- * Creator: IzzXd
- * Base: https://spotisaver.net/en
- * Saluran: https://whatsapp.com/channel/0029VbCv97v9Bb5tC5cZFl0K
- * Note: req scrape bawa url
- */
  
- const https = require('https');
+const https = require('https');
 
 const HOST = 'spotisaver.net';
 const LANG = 'en';
