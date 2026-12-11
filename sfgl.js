@@ -8,14 +8,6 @@ async function JHSFL() {
   const axios = (await import('axios')).default;
   const baseRes = { status: true, author_skrep: 'JH a.k.a Dhika', kesayangan: 'Fiony Alveria♡', data: { author: '', title: '', media: [] } };
 
-/*
-- HARGAI WOY JANGAN DIHAPUS!
-- Skrep by *JH a.k.a DHIKA - FIONY BOT*
-- Credits to all Fiony's Bot Admin. 
-- Maaf kalo kurang maksimal atau berantakan
-- Hasil gabut saja xixixi. 
-*/
-
   const pick = (...vals) => {
     for (let i = 0; i < vals.length; i++) {
       if (vals[i] !== undefined ? (vals[i] !== null ? (vals[i] !== '' ? true : false) : false) : false) return vals[i];
