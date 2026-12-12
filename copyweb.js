@@ -1,7 +1,6 @@
 /*
  * copyweb.js Scrape By Hady.
- * About Hady : https://hadinih.vercel.app.
- * Base URL : URL dari argumen (contoh : https://spotsaver.net).
+ * About Hady : https://hadinih.vercel.app
  */
 
 'use strict';
