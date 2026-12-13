@@ -2,8 +2,6 @@
  * tiktoksearch.js Scrape By Hady.
  * About Hady : https://hadinih.vercel.app.
  * Base URL : https://www.tiktok.com/search
- * Creator : Razeerh
- * Source : https://whatsapp.com/channel/0029VbCN4sQLo4hhDCkOHX1m
  * Type : Scraper/JSON (CommonJS)
  * Description : Membuat sesi web asli, mengambil msToken/verifyFp, menandatangani
  *   setiap request dengan X-Dynosaur/X-Gnarly lewat impersonasi TLS Chrome,
