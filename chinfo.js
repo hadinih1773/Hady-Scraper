@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * chinfo.js Scrape By Hady.
- * About Hady : https://hadinih.vercel.app.
+ * About Hady : https://hadinih-dev.vercel.app.
  * Base URL : https://whatsapp.com
  */
 

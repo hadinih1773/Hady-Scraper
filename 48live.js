@@ -1,7 +1,12 @@
 /**
  * 48live.js Scrape By Hady.
- * About Hady : https://hadinih.vercel.app.
+ * About Hady : https://hadinih-dev.vercel.app.
  * Base URL : https://48live.my.id
+ * Type : HTML scrape + parser sendiri (CommonJS, tanpa library)
+ * Description : Ambil data member JKT48 dari halaman profil 48live.my.id.
+ *   Data ada di dalam <script id="__NUXT_DATA__">. Script ini mengubah format
+ *   ringkas Nuxt (array referensi) jadi objek biasa tanpa bantuan library.
+ * Note : Tidak perlu `npm install`. Cukup Node.js 18+ (fetch bawaan).
  */
 
 'use strict';

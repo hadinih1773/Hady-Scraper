@@ -1,6 +1,6 @@
 /*
  * copyweb.js Scrape By Hady.
- * About Hady : https://hadinih.vercel.app
+ * About Hady : https://hadinih-dev.vercel.app
  */
 
 'use strict';
@@ -708,7 +708,7 @@ if (require.main === module) {
     });
 }/*
  * copyweb.js Scrape By Hady.
- * About Hady : https://hadinih.vercel.app.
+ * About Hady : https://hadinih-dev.vercel.app.
  * Base URL : URL dari argumen (contoh : https://spotsaver.net).
  */
 

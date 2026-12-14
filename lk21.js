@@ -1,6 +1,6 @@
 /*
  * lk21.js Scrape By Hady.
- * About Hady : https://hadinih.vercel.app.
+ * About Hady : https://hadinih-dev.vercel.app.
  * Base URL : https://tv13.lk21official.cc
  * Type : HTML scrape + search API (CommonJS)
  * Description : Cari film (search) dan daftar film per genre dari LK21 mirror.
