@@ -13,7 +13,6 @@ const https = require('https');
 const zlib = require('zlib');
 
 const BASE_URL = 'https://nontonhentai.org';
-const TMPFILES_API = 'https://tmpfiles.org/api/v1/upload';
 const TMP_DIR = path.join(process.cwd(), 'tmp', 'hentai');
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -24,12 +23,11 @@ Penggunaan:
   node hentai.js search "keyword" [--page N]
   node hentai.js genre "genre" [--page N]
   node hentai.js uncensored [--page N]
-  node hentai.js download "url" [--ep N] [--max-mb N] [--keep]
+  node hentai.js download "url" [--ep N] [--keep]
 
 Opsi:
   --page N     Halaman hasil. Default 1.
   --ep N       Unduh 1 episode saja. Untuk URL series.
-  --max-mb N   Ukuran maksimal 1 file sebelum dipecah. Default 95.
   --keep       Simpan file video di tmp/hentai.
 
 Contoh:
@@ -45,8 +43,7 @@ Contoh:
 
 Catatan:
   - Pencarian situs hanya 1 halaman (9 hasil), --page tidak menambah hasil.
-  - Hasil unduhan diunggah ke tmpfiles.org (maksimal 100 MB per file).
-  - File lebih besar dari --max-mb dipecah menjadi beberapa part.`;
+  - download tidak mengunggah apa pun; pakai --keep untuk menyimpan file ke tmp/hentai.`;
 
 /* ------------------------------ helper ------------------------------ */
 
@@ -501,96 +498,19 @@ async function downloadSegments(segments, referer, concurrency = 6) {
   return buffers;
 }
 
-function splitParts(buffers, maxBytes) {
-  const parts = [];
-  let chunks = [];
-  let size = 0;
-  for (const buffer of buffers) {
-    if (size && size + buffer.length > maxBytes) {
-      parts.push({ chunks, size });
-      chunks = [];
-      size = 0;
-    }
-    chunks.push(buffer);
-    size += buffer.length;
-  }
-  if (chunks.length) parts.push({ chunks, size });
-  return parts;
-}
-
-async function uploadTmpfiles(buffer, name) {
-  const boundary = `----hentai${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
-  const fileName = String(name).replace(/["\r\n]/g, '');
-  const head = Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${fileName}"\r\n` +
-      'Content-Type: video/mp2t\r\n\r\n'
-  );
-  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
-  let res;
-  try {
-    res = await requestWithRetry(
-      TMPFILES_API,
-      {
-        method: 'POST',
-        headers: {
-          'user-agent': UA,
-          'content-type': `multipart/form-data; boundary=${boundary}`,
-          accept: 'application/json'
-        },
-        body: [head, buffer, tail],
-        timeout: 300000
-      },
-      2
-    );
-  } catch (err) {
-    throw new Error(`Upload ke tmpfiles gagal (${netMessage(err)}).`);
-  }
-  let json = null;
-  try {
-    json = JSON.parse(res.buffer.toString('utf8'));
-  } catch (_) {
-    throw new Error(
-      `Upload ke tmpfiles gagal (HTTP ${res.status}). File mungkin lebih dari 100 MB, kecilkan --max-mb.`
-    );
-  }
-  if (json.status !== 'success' || !json.data || !json.data.url) {
-    throw new Error(`Upload ke tmpfiles gagal: ${json.message || 'respons tidak dikenal'}.`);
-  }
-  const pageUrl = String(json.data.url);
-  let direct = null;
-  try {
-    const page = await request(pageUrl, { headers: { 'user-agent': UA }, timeout: 30000 });
-    const hit = page.buffer.toString('utf8').match(/href="(https:\/\/tmpfiles\.org\/dl\/[^"]+)"/);
-    if (hit) direct = decodeEntities(hit[1]);
-  } catch (_) {
-    /* tautan langsung hanya bonus */
-  }
-  return { url: pageUrl, direct };
-}
-
 async function processMedia(options) {
-  const { title, pageUrl, m3u8, maxBytes, keep, series, episode, referer } = options;
+  const { title, pageUrl, m3u8, keep, series, episode, referer } = options;
   const playlist = await loadPlaylist(m3u8, referer || `${BASE_URL}/`);
   const buffers = await downloadSegments(playlist.segments, referer || `${BASE_URL}/`);
   const total = buffers.reduce((sum, buffer) => sum + buffer.length, 0);
-  const parts = splitParts(buffers, maxBytes);
   const base = safeName(title || 'video');
-  if (keep) await fs.promises.mkdir(TMP_DIR, { recursive: true });
 
-  const files = [];
-  for (let i = 0; i < parts.length; i += 1) {
-    const name = `${base}${parts.length > 1 ? `-part${i + 1}` : ''}.ts`;
-    const buffer = Buffer.concat(parts[i].chunks);
-    if (keep) await fs.promises.writeFile(path.join(TMP_DIR, name), buffer);
-    const uploaded = await uploadTmpfiles(buffer, name);
-    files.push({
-      part: i + 1,
-      name,
-      size: buffer.length,
-      sizeText: sizeText(buffer.length),
-      url: uploaded.url,
-      direct: uploaded.direct
-    });
+  /* tidak ada upload: file hanya disimpan lokal kalau --keep */
+  let saved = null;
+  if (keep) {
+    await fs.promises.mkdir(TMP_DIR, { recursive: true });
+    saved = `${base}.ts`;
+    await fs.promises.writeFile(path.join(TMP_DIR, saved), Buffer.concat(buffers));
   }
 
   const result = {
@@ -602,9 +522,7 @@ async function processMedia(options) {
     segments: playlist.segments.length,
     size: total,
     sizeText: sizeText(total),
-    partCount: parts.length,
-    maxPartMb: Math.round((maxBytes / (1024 * 1024)) * 10) / 10,
-    files
+    saved: saved ? path.join('tmp', 'hentai', saved) : null
   };
   if (series) result.series = series;
   if (episode) result.episode = episode;
@@ -613,8 +531,6 @@ async function processMedia(options) {
 
 async function download(target, options = {}) {
   if (!target) throw new Error('URL wajib diisi.');
-  const maxMb = Number(options.maxMb) > 0 ? Number(options.maxMb) : 95;
-  const maxBytes = Math.floor(maxMb * 1024 * 1024);
   const url = normalizeUrl(target);
 
   if (/\.m3u8(\?|$)/i.test(url)) {
@@ -623,7 +539,6 @@ async function download(target, options = {}) {
       title,
       pageUrl: url,
       m3u8: url,
-      maxBytes,
       keep: Boolean(options.keep),
       referer: new URL(url).origin + '/'
     });
@@ -653,7 +568,6 @@ async function download(target, options = {}) {
           title: item.title || `${title} Episode ${item.number || ''}`.trim(),
           pageUrl: item.url,
           m3u8: media.m3u8,
-          maxBytes,
           keep: Boolean(options.keep),
           referer,
           series: { title, url },
@@ -672,7 +586,6 @@ async function download(target, options = {}) {
     title,
     pageUrl: url,
     m3u8: media.m3u8,
-    maxBytes,
     keep: Boolean(options.keep),
     referer,
     episode: episodeNumber,
@@ -732,7 +645,6 @@ async function main() {
       if (!target) throw new Error('URL wajib diisi. Contoh: node hentai.js download "https://nontonhentai.org/series/.../"');
       result = await download(target, {
         ep: flags.ep,
-        maxMb: flags['max-mb'] || flags.maxMb,
         keep: Boolean(flags.keep)
       });
     } else {
